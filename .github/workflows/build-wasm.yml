@@ -1,0 +1,52 @@
+name: build-wasm
+
+on:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Configure
+        run: |
+          emcmake cmake -S wasm -B build/wasm -G Ninja
+
+      - name: Build
+        run: cmake --build build/wasm
+
+      - name: Upload dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: piano-wasm-dist
+          path: dist/
+
+      - name: Zip dist
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          cd dist
+          zip -r ../piano-wasm-dist.zip .
+          cd ..
+
+      - name: Release
+        uses: softprops/action-gh-release@v1
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: piano-wasm-dist.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
